@@ -7,6 +7,7 @@ import { HomeView } from '@/views/HomeView';
 import { DashboardView } from '@/views/DashboardView';
 import { TasksView } from '@/views/TasksView';
 import { TeamView } from '@/views/TeamView';
+import { DirectoryView } from '@/views/DirectoryView';
 import { AuthView } from '@/views/AuthView';
 
 function Shell() {
@@ -24,6 +25,7 @@ function Shell() {
       {view === 'dashboard' && <DashboardView onNavigate={navigate} />}
       {view === 'tasks' && <TasksView />}
       {view === 'team' && <TeamView />}
+      {view === 'directory' && <DirectoryView />}
     </div>
   );
 }

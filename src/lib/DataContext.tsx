@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { supabase, type ActivityEntry, type Task, type TeamMember } from '@/lib/supabase';
 
-export type View = 'home' | 'dashboard' | 'tasks' | 'team';
+export type View = 'home' | 'dashboard' | 'tasks' | 'team' | 'directory';
 
 interface DataState {
   tasks: Task[];
