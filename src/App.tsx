@@ -8,6 +8,7 @@ import { DashboardView } from '@/views/DashboardView';
 import { TasksView } from '@/views/TasksView';
 import { TeamView } from '@/views/TeamView';
 import { DirectoryView } from '@/views/DirectoryView';
+import { UploadView } from '@/views/UploadView';
 import { AuthView } from '@/views/AuthView';
 
 function Shell() {
@@ -26,23 +27,22 @@ function Shell() {
       {view === 'tasks' && <TasksView />}
       {view === 'team' && <TeamView />}
       {view === 'directory' && <DirectoryView />}
+      {view === 'upload' && <UploadView />}
     </div>
   );
 }
 
-function Gate() {
-  const { session, loading, signOut } = useAuth();
+function AuthenticatedApp() {
+  const { session, signOut } = useAuth();
   const { loading: dataLoading } = useData();
 
-  if (loading || (session && dataLoading)) {
+  if (dataLoading) {
     return (
       <div className="min-h-screen bg-[#FFFBF5] flex items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-red-500" />
       </div>
     );
   }
-
-  if (!session) return <AuthView />;
 
   return (
     <div className="relative">
@@ -53,7 +53,7 @@ function Gate() {
           })();
         }}
         className="fixed bottom-5 right-5 z-50 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-neutral-900 text-white text-xs font-semibold shadow-lg hover:bg-neutral-800 transition-colors"
-        title={`Signed in as ${session.email ?? 'user'}`}
+        title={`Signed in as ${session?.email ?? 'user'}`}
       >
         <LogOut className="h-3.5 w-3.5" />
         Sign out
@@ -63,12 +63,33 @@ function Gate() {
   );
 }
 
+function Gate() {
+  const { session, loading, error } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#FFFBF5] flex items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-red-500" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen bg-[#FFFBF5] flex items-center justify-center px-6">
+        <p className="rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">{error}</p>
+      </div>
+    );
+  }
+
+  if (!session) return <AuthView />;
+  return <DataProvider><AuthenticatedApp /></DataProvider>;
+}
+
 function App() {
   return (
     <AuthProvider>
-      <DataProvider>
-        <Gate />
-      </DataProvider>
+      <Gate />
     </AuthProvider>
   );
 }

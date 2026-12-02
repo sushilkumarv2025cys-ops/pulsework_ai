@@ -13,6 +13,7 @@ const navItems: { id: View; label: string }[] = [
   { id: 'tasks', label: 'Tasks' },
   { id: 'team', label: 'Team' },
   { id: 'directory', label: 'Directory' },
+  { id: 'upload', label: 'Upload' },
 ];
 
 export function Header({ view, onNavigate }: HeaderProps) {

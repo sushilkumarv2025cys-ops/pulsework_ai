@@ -1,6 +1,6 @@
 import { Loader2, TrendingUp, Users } from 'lucide-react';
 import { useData } from '@/lib/DataContext';
-import type { Task } from '@/lib/supabase';
+import type { Task } from '@/lib/api';
 import { Tilt } from '@/components/Motion';
 
 export function DashboardView({ onNavigate }: { onNavigate: (view: 'tasks' | 'team') => void }) {

@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { supabase, type ActivityEntry, type Task, type TeamMember } from '@/lib/supabase';
+import { createActivity, fetchActivity, fetchTasks, fetchTeamMembers, type ActivityEntry, type Task, type TeamMember } from '@/lib/api';
 
-export type View = 'home' | 'dashboard' | 'tasks' | 'team' | 'directory';
+export type View = 'home' | 'dashboard' | 'tasks' | 'team' | 'directory' | 'upload';
 
 interface DataState {
   tasks: Task[];
@@ -23,31 +23,31 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
 
   async function refresh() {
-    const [tasksRes, membersRes, activityRes] = await Promise.all([
-      supabase.from('tasks').select('*').order('created_at', { ascending: false }),
-      supabase.from('team_members').select('*').order('name'),
-      supabase.from('activity_log').select('*').order('created_at', { ascending: false }).limit(12),
-    ]);
-    if (tasksRes.error || membersRes.error || activityRes.error) {
+    setLoading(true);
+    try {
+      const [nextTasks, nextMembers, nextActivity] = await Promise.all([
+        fetchTasks(),
+        fetchTeamMembers(),
+        fetchActivity(),
+      ]);
+      setTasks(nextTasks);
+      setMembers(nextMembers);
+      setActivity(nextActivity);
+      setError(null);
+    } catch (error) {
+      console.error('Could not load workspace data:', error);
       setError('Could not load workspace data. Please try again.');
+    } finally {
       setLoading(false);
-      return;
     }
-    setTasks(tasksRes.data ?? []);
-    setMembers(membersRes.data ?? []);
-    setActivity(activityRes.data ?? []);
-    setError(null);
-    setLoading(false);
   }
 
   async function addActivity(actor: string, action: string, target: string) {
-    await supabase.from('activity_log').insert({ actor, action, target });
+    await createActivity({ actor, action, target });
   }
 
   useEffect(() => {
-    (async () => {
-      await refresh();
-    })();
+    void refresh();
   }, []);
 
   return (

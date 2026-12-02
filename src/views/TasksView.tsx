@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Loader2, Plus, X, Flame } from 'lucide-react';
-import { supabase, type Task, type TaskPriority, type TaskStatus } from '@/lib/supabase';
+import { createTask as saveTask, deleteTask as removeTask, updateTask, type Task, type TaskPriority, type TaskStatus } from '@/lib/api';
 import { useData } from '@/lib/DataContext';
 import { Tilt } from '@/components/Motion';
 
@@ -27,7 +27,7 @@ interface NewTaskForm {
 const emptyForm: NewTaskForm = { title: '', status: 'todo', priority: 'medium', assignee: 'Unassigned' };
 
 export function TasksView() {
-  const { tasks, members, refresh, addActivity, loading } = useData();
+  const { tasks, members, refresh, addActivity, loading, error } = useData();
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<NewTaskForm>(emptyForm);
   const [saving, setSaving] = useState(false);
@@ -37,38 +37,48 @@ export function TasksView() {
     if (!form.title.trim()) return;
     setSaving(true);
     setActionError(null);
-    const { error } = await supabase.from('tasks').insert({
-      title: form.title.trim(),
-      status: form.status,
-      priority: form.priority,
-      assignee: form.assignee,
-      completed: form.status === 'done',
-    });
-    if (error) {
+    try {
+      await saveTask({
+        title: form.title.trim(),
+        status: form.status,
+        priority: form.priority,
+        assignee: form.assignee,
+        completed: form.status === 'done',
+      });
+      await addActivity('You', 'created', form.title.trim());
+      setForm(emptyForm);
+      setShowForm(false);
+      await refresh();
+    } catch (error) {
+      console.error('Could not create task:', error);
       setActionError('Could not create the task. Please try again.');
+    } finally {
       setSaving(false);
-      return;
     }
-    await addActivity('You', 'created', form.title.trim());
-    setForm(emptyForm);
-    setShowForm(false);
-    setSaving(false);
-    await refresh();
   }
 
   async function moveTask(task: Task, status: TaskStatus) {
     if (task.status === status) return;
-    await supabase
-      .from('tasks')
-      .update({ status, completed: status === 'done' })
-      .eq('id', task.id);
-    await addActivity('You', status === 'done' ? 'completed' : 'moved', task.title);
-    await refresh();
+    setActionError(null);
+    try {
+      await updateTask(task.id, { status, completed: status === 'done' });
+      await addActivity('You', status === 'done' ? 'completed' : 'moved', task.title);
+      await refresh();
+    } catch (error) {
+      console.error('Could not update task:', error);
+      setActionError('Could not update the task. Please try again.');
+    }
   }
 
   async function deleteTask(task: Task) {
-    await supabase.from('tasks').delete().eq('id', task.id);
-    await refresh();
+    setActionError(null);
+    try {
+      await removeTask(task.id);
+      await refresh();
+    } catch (error) {
+      console.error('Could not delete task:', error);
+      setActionError('Could not delete the task. Please try again.');
+    }
   }
 
   if (loading) {
@@ -107,6 +117,11 @@ export function TasksView() {
         {actionError && (
           <div className="mt-4 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
             {actionError}
+          </div>
+        )}
+        {error && (
+          <div className="mt-4 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
+            {error}
           </div>
         )}
 

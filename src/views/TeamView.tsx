@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Loader2, Plus, X, Users } from 'lucide-react';
-import { supabase } from '@/lib/supabase';
+import { createTeamMember } from '@/lib/api';
 import { useData } from '@/lib/DataContext';
 import { Tilt } from '@/components/Motion';
 
 const palette = ['#F59E0B', '#F97316', '#DC2626', '#EF4444', '#FBBF24', '#B91C1C'];
 
 export function TeamView() {
-  const { members, tasks, refresh, addActivity, loading } = useData();
+  const { members, tasks, refresh, addActivity, loading, error } = useData();
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState('');
   const [role, setRole] = useState('');
@@ -18,22 +18,23 @@ export function TeamView() {
     if (!name.trim()) return;
     setSaving(true);
     setActionError(null);
-    const { error } = await supabase.from('team_members').insert({
-      name: name.trim(),
-      role: role.trim() || 'Member',
-      color: palette[members.length % palette.length],
-    });
-    if (error) {
+    try {
+      await createTeamMember({
+        name: name.trim(),
+        role: role.trim() || 'Member',
+        color: palette[members.length % palette.length],
+      });
+      await addActivity('You', 'added team member', name.trim());
+      setName('');
+      setRole('');
+      setShowForm(false);
+      await refresh();
+    } catch (error) {
+      console.error('Could not add team member:', error);
       setActionError('Could not add the team member. Please try again.');
+    } finally {
       setSaving(false);
-      return;
     }
-    await addActivity('You', 'added team member', name.trim());
-    setName('');
-    setRole('');
-    setShowForm(false);
-    setSaving(false);
-    await refresh();
   }
 
   if (loading) {
@@ -72,6 +73,11 @@ export function TeamView() {
         {actionError && (
           <div className="mt-4 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
             {actionError}
+          </div>
+        )}
+        {error && (
+          <div className="mt-4 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
+            {error}
           </div>
         )}
 
