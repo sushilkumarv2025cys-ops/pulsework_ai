@@ -20,6 +20,17 @@
    npm run dev
    ```
 
+## Run the backend with Docker
+
+After configuring `backend/.env` as described above, build and run the backend from the repository root:
+
+```sh
+docker build -t pulseworks-backend ./backend
+docker run --name pulseworks-backend --env-file backend/.env -p 5000:5000 -v pulseworks-uploads:/app/uploads pulseworks-backend
+```
+
+The backend connects to the MongoDB URI and external services configured in `backend/.env`. The named volume preserves uploaded files across container restarts.
+
 The Vite development server proxies `/api` requests to the backend on port `5000`. The backend stores users, tasks, teams, projects, task comments, legacy team roster entries, activity, contact-directory entries, audit records, and uploaded-file metadata in MongoDB Atlas. Uploaded files are stored in Cloudinary under `pulsework/uploads`, and a local copy is retained for the app's existing download route. Passwords are hashed before storage; login sessions use HTTP-only cookies. New visitors land on a public page with sign-in and registration forms. Register a new account there, since Supabase accounts are not automatically migrated.
 
 ## Roles and permissions
