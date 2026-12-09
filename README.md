@@ -15,6 +15,7 @@
 4. Start the website in another terminal:
 
    ```sh
+   cd frontend
    npm install
    npm run dev
    ```
@@ -56,4 +57,4 @@ Notifications are stored in MongoDB and remain after logout. `GET /api/notificat
 
 Run the database-independent authorization and socket checks from the repository root with `node --test backend/tests/*.test.js`. The app's production build and TypeScript checks are `npm run build` and `npm run typecheck`; a live login/CRUD/realtime check also requires the configured MongoDB and Cloudinary services.
 
-The `upload/files/` directory is created automatically when the backend starts. Files in this directory are ignored by Git; configure persistent disk storage for this directory when deploying the backend.
+The `backend/uploads/` directory is created automatically when the backend starts. Files in this directory are ignored by Git; configure persistent disk storage for this directory when deploying the backend.

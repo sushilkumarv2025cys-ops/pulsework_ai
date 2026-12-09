@@ -1,22 +1,20 @@
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
-const { createRequire } = require("module");
-const backendRequire = createRequire(path.resolve(__dirname, "../../../backend/package.json"));
-const express = backendRequire("express");
-const multer = backendRequire("multer");
-const mongoose = backendRequire("mongoose");
-const Upload = require("../model/upload.cjs");
-const Task = require("../../../backend/model/task");
-const canAccessTaskRecord = require("../../../backend/utils/canAccessTask");
-const canAccessUpload = require("../../../backend/utils/canAccessUpload");
-const taskAccessFilter = require("../../../backend/utils/taskAccessFilter");
-const cloudinary = require("../../../backend/cloudinaryconfig");
-const recordAuditLog = require("../../../backend/utils/recordAuditLog");
-const logger = require("../../../backend/utils/logger");
+const express = require("express");
+const multer = require("multer");
+const mongoose = require("mongoose");
+const Upload = require("../model/upload");
+const Task = require("../model/task");
+const canAccessTaskRecord = require("../utils/canAccessTask");
+const canAccessUpload = require("../utils/canAccessUpload");
+const taskAccessFilter = require("../utils/taskAccessFilter");
+const cloudinary = require("../cloudinaryconfig");
+const recordAuditLog = require("../utils/recordAuditLog");
+const logger = require("../utils/logger");
 
 const router = express.Router();
-const uploadDirectory = path.resolve(__dirname, "../../files");
+const uploadDirectory = path.resolve(__dirname, "../uploads");
 fs.mkdirSync(uploadDirectory, { recursive: true });
 
 const upload = multer({

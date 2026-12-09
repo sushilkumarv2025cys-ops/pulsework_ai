@@ -1,7 +1,4 @@
-const path = require("path");
-const { createRequire } = require("module");
-const backendRequire = createRequire(path.resolve(__dirname, "../../../backend/package.json"));
-const mongoose = backendRequire("mongoose");
+const mongoose = require("mongoose");
 
 const uploadSchema = new mongoose.Schema({
   originalName: { type: String, required: true },

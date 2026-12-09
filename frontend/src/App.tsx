@@ -11,7 +11,7 @@ import { TasksView } from '@/views/TasksView';
 import { TeamView } from '@/views/TeamView';
 import { DirectoryView } from '@/views/DirectoryView';
 import { AuditLogView } from '@/views/AuditLogView';
-import { UploadView } from '../upload/UploadView';
+import { UploadView } from '@/views/UploadView';
 import { AuthView } from '@/views/AuthView';
 
 function Shell() {

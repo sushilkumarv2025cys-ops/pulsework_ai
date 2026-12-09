@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { Download, FileText, Loader2, Trash2, UploadCloud, X } from 'lucide-react';
-import { deleteUpload, downloadUpload, fetchUploads, uploadFiles, type UploadedFile } from './api';
+import { deleteUpload, downloadUpload, fetchUploads, uploadFiles, type UploadedFile } from '@/lib/uploadApi';
 import { useAuth } from '@/lib/AuthContext';
 import { useData } from '@/lib/DataContext';
 

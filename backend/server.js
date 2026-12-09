@@ -1,6 +1,5 @@
 const path = require("path");
 require("dotenv").config({ path: path.resolve(__dirname, ".env") });
-require("dotenv").config({ path: path.resolve(__dirname, "../.env") });
 const http = require("node:http");
 const express = require("express");
 const cors = require("cors");
@@ -18,7 +17,7 @@ const projectRoutes = require("./routes/projectRoutes");
 const taskCommentRoutes = require("./routes/taskCommentRoutes");
 const teamRoutes = require("./routes/teamRoutes");
 const userRoutes = require("./routes/userRoutes");
-const uploadRoutes = require("../upload/backend/routes/uploadRoutes.cjs");
+const uploadRoutes = require("./routes/uploadRoutes");
 const workspaceRoutes = require("./routes/workspaceRoutes");
 const aiRoutes = require("./routes/aiRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
