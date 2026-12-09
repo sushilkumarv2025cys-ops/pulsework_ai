@@ -1,12 +1,64 @@
-import { Loader2, TrendingUp, Users } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { BriefcaseBusiness, Loader2, TrendingUp, Users } from 'lucide-react';
 import { useData } from '@/lib/DataContext';
-import type { Task } from '@/lib/api';
+import { fetchDashboardSummary, fetchWorkspaceProjects, type DashboardSummary, type Task, type WorkspaceProject } from '@/lib/api';
 import { Tilt } from '@/components/Motion';
+import { useAuth } from '@/lib/AuthContext';
+import { useRealtime } from '@/lib/RealtimeContext';
 
 export function DashboardView({ onNavigate }: { onNavigate: (view: 'tasks' | 'team') => void }) {
-  const { tasks, members, activity, loading, error } = useData();
+  const { isAdmin } = useAuth();
+  const { tasks, activity, loading, error } = useData();
+  const { socket } = useRealtime();
+  const [summary, setSummary] = useState<DashboardSummary | null>(null);
+  const [projects, setProjects] = useState<WorkspaceProject[]>([]);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
 
-  if (loading) {
+  useEffect(() => {
+    Promise.all([fetchDashboardSummary(), fetchWorkspaceProjects()])
+      .then(([nextSummary, nextProjects]) => {
+        setSummary(nextSummary);
+        setProjects(nextProjects);
+      })
+      .catch((cause: unknown) => {
+        console.error('Could not load dashboard summary:', cause);
+        setSummaryError('Could not load dashboard totals or projects. Please try again.');
+      });
+  }, []);
+
+  useEffect(() => {
+    if (!socket) return;
+    const refreshSummary = () => {
+      fetchDashboardSummary()
+        .then(setSummary)
+        .catch((cause: unknown) => {
+          console.error('Could not refresh dashboard summary:', cause);
+          setSummaryError('Could not refresh dashboard progress. Please try again.');
+        });
+    };
+    socket.on('task_created', refreshSummary);
+    socket.on('task_assigned', refreshSummary);
+    socket.on('task_updated', refreshSummary);
+    socket.on('task_status_changed', refreshSummary);
+    socket.on('task_deleted', refreshSummary);
+    socket.on('task_removed', refreshSummary);
+    socket.on('connect', refreshSummary);
+    socket.on('team_membership_updated', refreshSummary);
+    socket.on('team_deleted', refreshSummary);
+    return () => {
+      socket.off('task_created', refreshSummary);
+      socket.off('task_assigned', refreshSummary);
+      socket.off('task_updated', refreshSummary);
+      socket.off('task_status_changed', refreshSummary);
+      socket.off('task_deleted', refreshSummary);
+      socket.off('task_removed', refreshSummary);
+      socket.off('connect', refreshSummary);
+      socket.off('team_membership_updated', refreshSummary);
+      socket.off('team_deleted', refreshSummary);
+    };
+  }, [socket]);
+
+  if (loading || !summary) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center">
         <Loader2 className="h-7 w-7 animate-spin text-red-500" />
@@ -14,20 +66,20 @@ export function DashboardView({ onNavigate }: { onNavigate: (view: 'tasks' | 'te
     );
   }
 
-  if (error) {
+  if (error || summaryError) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center px-6">
         <div className="rounded-2xl bg-red-50 border border-red-200 px-6 py-5 text-sm text-red-700">
-          {error}
+          {error || summaryError}
         </div>
       </div>
     );
   }
 
-  const total = tasks.length;
-  const done = tasks.filter((t) => t.status === 'done').length;
-  const inProgress = tasks.filter((t) => t.status === 'in_progress').length;
-  const completionRate = total === 0 ? 0 : Math.round((done / total) * 100);
+  const total = summary.totalTasks;
+  const done = summary.completedTasks;
+  const inProgress = summary.inProgressTasks;
+  const completionRate = summary.progress;
 
   const nextTasks = tasks
     .filter((t) => t.status !== 'done')
@@ -47,15 +99,26 @@ export function DashboardView({ onNavigate }: { onNavigate: (view: 'tasks' | 'te
     >
       <div className="max-w-6xl mx-auto px-6 py-14">
         <h1 className="text-3xl font-extrabold tracking-tight text-neutral-900">Dashboard</h1>
-        <p className="mt-1 text-sm text-neutral-500">Everything at a glance.</p>
+        <p className="mt-1 text-sm text-neutral-500">{isAdmin ? 'Workspace activity and progress at a glance.' : 'Your assigned work and team progress at a glance.'}</p>
 
-        <div className="mt-8 grid grid-cols-2 lg:grid-cols-4 gap-5">
-          {[
-            { label: 'Total Tasks', value: total, icon: TrendingUp, grad: 'linear-gradient(135deg,#F59E0B,#F97316)' },
+        <div className="mt-8 grid grid-cols-2 gap-5 lg:grid-cols-4">
+          {(isAdmin ? [
+            { label: 'Total Users', value: summary.totalUsers ?? 0, icon: Users, grad: 'linear-gradient(135deg,#F59E0B,#F97316)' },
+            { label: 'Total Teams', value: summary.totalTeams, icon: Users, grad: 'linear-gradient(135deg,#F97316,#DC2626)' },
+            { label: 'Total Projects', value: summary.totalProjects, icon: BriefcaseBusiness, grad: 'linear-gradient(135deg,#FBBF24,#F59E0B)' },
+            { label: 'Total Tasks', value: total, icon: TrendingUp, grad: 'linear-gradient(135deg,#EF4444,#DC2626)' },
             { label: 'Completed', value: done, icon: TrendingUp, grad: 'linear-gradient(135deg,#F97316,#DC2626)' },
             { label: 'In Progress', value: inProgress, icon: TrendingUp, grad: 'linear-gradient(135deg,#FBBF24,#F59E0B)' },
-            { label: 'Team', value: members.length, icon: Users, grad: 'linear-gradient(135deg,#EF4444,#DC2626)' },
-          ].map((s) => (
+            { label: 'Pending', value: summary.pendingTasks, icon: TrendingUp, grad: 'linear-gradient(135deg,#F59E0B,#F97316)' },
+          ] : [
+            { label: 'Team Tasks', value: total, icon: TrendingUp, grad: 'linear-gradient(135deg,#F59E0B,#F97316)' },
+            { label: 'Completed', value: done, icon: TrendingUp, grad: 'linear-gradient(135deg,#F97316,#DC2626)' },
+            { label: 'In Progress', value: inProgress, icon: TrendingUp, grad: 'linear-gradient(135deg,#FBBF24,#F59E0B)' },
+            { label: 'Pending', value: summary.pendingTasks, icon: TrendingUp, grad: 'linear-gradient(135deg,#EF4444,#DC2626)' },
+            { label: 'My Tasks', value: summary.assignedTasks ?? 0, icon: TrendingUp, grad: 'linear-gradient(135deg,#F59E0B,#F97316)' },
+            { label: 'My Teams', value: summary.totalTeams, icon: Users, grad: 'linear-gradient(135deg,#F97316,#DC2626)' },
+            { label: 'Projects', value: summary.totalProjects, icon: BriefcaseBusiness, grad: 'linear-gradient(135deg,#FBBF24,#F59E0B)' },
+          ]).map((s) => (
             <Tilt key={s.label} intensity={9}>
               <div
                 className="rounded-2xl p-5 text-white shadow-lg hover:shadow-xl transition-shadow"
@@ -93,7 +156,7 @@ export function DashboardView({ onNavigate }: { onNavigate: (view: 'tasks' | 'te
             </div>
             <div className="mt-6 space-y-2.5">
               {[
-                { label: 'To Do', count: tasks.filter((t) => t.status === 'todo').length, color: '#FBBF24' },
+                { label: 'To Do', count: summary.pendingTasks, color: '#FBBF24' },
                 { label: 'In Progress', count: inProgress, color: '#F97316' },
                 { label: 'Review', count: tasks.filter((t) => t.status === 'review').length, color: '#EF4444' },
                 { label: 'Done', count: done, color: '#DC2626' },
@@ -143,7 +206,7 @@ export function DashboardView({ onNavigate }: { onNavigate: (view: 'tasks' | 'te
             </div>
 
             <div className="rounded-2xl bg-white/80 backdrop-blur border border-amber-100 p-7 shadow-md shadow-orange-500/5">
-              <h2 className="font-bold text-neutral-900">Recent activity</h2>
+              <h2 className="font-bold text-neutral-900">Team Activity</h2>
               <ul className="mt-4 space-y-2.5">
                 {activity.slice(0, 5).length === 0 && (
                   <li className="text-sm text-neutral-400">No activity yet.</li>
@@ -161,6 +224,28 @@ export function DashboardView({ onNavigate }: { onNavigate: (view: 'tasks' | 'te
                 className="mt-5 text-sm font-semibold text-red-600 hover:text-orange-600 transition-colors"
               >
                 View team →
+              </button>
+            </div>
+
+            <div className="rounded-2xl bg-white/80 backdrop-blur border border-amber-100 p-7 shadow-md shadow-orange-500/5">
+              <h2 className="font-bold text-neutral-900">{isAdmin ? 'Workspace projects' : 'Your projects'}</h2>
+              {projects.length === 0 ? (
+                <p className="mt-4 text-sm text-neutral-400">No projects are available yet.</p>
+              ) : (
+                <ul className="mt-4 space-y-3">
+                  {projects.slice(0, 5).map((project) => (
+                    <li key={project.id}>
+                      <p className="text-sm font-semibold text-neutral-800">{project.name}</p>
+                      <p className="text-xs text-neutral-500">{project.teamName || 'Team project'}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <button
+                onClick={() => onNavigate('team')}
+                className="mt-5 text-sm font-semibold text-red-600 hover:text-orange-600 transition-colors"
+              >
+                View projects and teams →
               </button>
             </div>
           </div>

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { Download, FileText, Loader2, Trash2, UploadCloud, X } from 'lucide-react';
-import { deleteUpload, downloadUpload, fetchUploads, uploadFiles, type UploadedFile } from '@/lib/api';
+import { deleteUpload, downloadUpload, fetchUploads, uploadFiles, type UploadedFile } from './api';
+import { useAuth } from '@/lib/AuthContext';
+import { useData } from '@/lib/DataContext';
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const MAX_FILES = 5;
@@ -14,12 +16,18 @@ function formatFileSize(size: number): string {
 
 function getErrorMessage(error: unknown, fallback: string): string {
   if (axios.isAxiosError<{ error?: string }>(error)) {
-    return error.response?.data?.error ?? fallback;
+    if (error.response?.data?.error) return error.response.data.error;
+    if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
+      return 'The upload timed out. Check your connection and try again.';
+    }
+    if (!error.response) return 'Could not reach the server. Check that the backend is running and try again.';
   }
   return fallback;
 }
 
 export function UploadView() {
+  const { isAdmin, session } = useAuth();
+  const { tasks } = useData();
   const inputRef = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<UploadedFile[]>([]);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
@@ -29,6 +37,7 @@ export function UploadView() {
   const [busyFileId, setBusyFileId] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [taskId, setTaskId] = useState('');
 
   const loadFiles = useCallback(async () => {
     setLoading(true);
@@ -69,7 +78,7 @@ export function UploadView() {
     setProgress(0);
     setError(null);
     try {
-      await uploadFiles(selectedFiles, setProgress);
+      await uploadFiles(selectedFiles, setProgress, taskId || undefined);
       setSelectedFiles([]);
       if (inputRef.current) inputRef.current.value = '';
       await loadFiles();
@@ -121,9 +130,23 @@ export function UploadView() {
         <p className="text-sm font-semibold uppercase tracking-[0.18em] text-orange-600">Workspace files</p>
         <h1 className="mt-2 text-3xl font-extrabold text-neutral-900">Upload files</h1>
         <p className="mt-2 text-sm text-neutral-500">
-          Upload and manage files in your private workspace. Maximum 10 MB per file, up to 5 files at a time.
+          {isAdmin
+            ? 'Upload files, view all workspace files, and remove files when needed.'
+            : 'Upload private files or attach files to one of your assigned tasks.'} Maximum 10 MB per file, up to 5 files at a time.
         </p>
       </div>
+
+      <label className="mt-5 block text-sm font-medium text-neutral-700">
+        Attach to task (optional)
+        <select
+          value={taskId}
+          onChange={(event) => setTaskId(event.target.value)}
+          className="mt-1.5 w-full rounded-xl border border-amber-200 bg-white px-3 py-2.5 text-sm focus:border-orange-500 focus:outline-none"
+        >
+          <option value="">Private file, not attached to a task</option>
+          {tasks.map((task) => <option key={task.id} value={task.id}>{task.title}</option>)}
+        </select>
+      </label>
 
       <section className="mt-8 rounded-2xl border border-dashed border-orange-200 bg-white p-6 shadow-lg shadow-orange-500/5 sm:p-10">
         <input
@@ -211,7 +234,7 @@ export function UploadView() {
 
       <section className="mt-12">
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold text-neutral-900">Your files</h2>
+          <h2 className="text-xl font-bold text-neutral-900">{isAdmin ? 'Workspace files' : 'Files you can access'}</h2>
           {!loading && <span className="text-sm text-neutral-500">{files.length} files</span>}
         </div>
 
@@ -235,6 +258,8 @@ export function UploadView() {
                   <p className="truncate text-sm font-semibold text-neutral-800">{file.originalName}</p>
                   <p className="mt-1 text-xs text-neutral-500">
                     {formatFileSize(file.size)} · {new Date(file.createdAt).toLocaleDateString()}
+                    {file.ownerEmail ? ` · ${file.ownerEmail}` : ''}
+                    {file.taskId ? ' · Task attachment' : ''}
                   </p>
                 </div>
                 <button
@@ -246,15 +271,17 @@ export function UploadView() {
                   {busyFileId === file.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
                   <span className="sr-only sm:not-sr-only">Download</span>
                 </button>
-                <button
-                  type="button"
-                  disabled={busyFileId === file.id}
-                  onClick={() => void handleDelete(file)}
-                  className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-neutral-500 hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
-                >
-                  <Trash2 className="h-4 w-4" />
-                  <span className="sr-only sm:not-sr-only">Delete</span>
-                </button>
+                {(isAdmin || file.ownerId === session?.id) && (
+                  <button
+                    type="button"
+                    disabled={busyFileId === file.id}
+                    onClick={() => void handleDelete(file)}
+                    className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-neutral-500 hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    <span className="sr-only sm:not-sr-only">Delete</span>
+                  </button>
+                )}
               </div>
             ))}
           </div>
