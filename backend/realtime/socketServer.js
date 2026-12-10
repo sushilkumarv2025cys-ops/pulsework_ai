@@ -7,6 +7,7 @@ const Team = require("../model/team");
 const Task = require("../model/task");
 const canAccessTask = require("../utils/canAccessTask");
 const logger = require("../utils/logger");
+const getAllowedOrigins = require("../utils/corsOrigins");
 const createTaskComment = require("./taskComments");
 const { getTaskTeamId, notifyTeam, recordTeamActivity, teamRoom, userRoom } = require("./publish");
 
@@ -23,7 +24,7 @@ function socketUser(user) {
 function configureSocketServer(server) {
   const io = new Server(server, {
     cors: {
-      origin: process.env.CLIENT_ORIGIN || "http://localhost:5173",
+      origin: getAllowedOrigins(),
       credentials: true,
     },
   });
@@ -31,7 +32,8 @@ function configureSocketServer(server) {
   io.use(async (socket, next) => {
     try {
       const cookies = cookie.parse(socket.handshake.headers.cookie || "");
-      const token = cookies.pulsework_session;
+      const authToken = typeof socket.handshake.auth?.token === "string" ? socket.handshake.auth.token.trim() : "";
+      const token = cookies.pulsework_session || authToken;
       if (!token) return next(new Error("Authentication required"));
       const payload = jwt.verify(token, process.env.JWT_SECRET);
       const user = await User.findById(payload.sub).select("_id email name role isActive");

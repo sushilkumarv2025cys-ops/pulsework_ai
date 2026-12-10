@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Logo } from '@/components/Logo';
 import { Scene } from '@/components/Scene';
 import { Tilt } from '@/components/Motion';

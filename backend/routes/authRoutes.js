@@ -26,7 +26,7 @@ const cookieOptions = {
 function issueSession(user, res) {
   const token = jwt.sign({ sub: user.id }, process.env.JWT_SECRET, { expiresIn: "7d" });
   res.cookie("pulsework_session", token, cookieOptions);
-  res.json({ user: { id: user.id, email: user.email, name: user.name, role: user.role } });
+  res.json({ user: { id: user.id, email: user.email, name: user.name, role: user.role }, token });
 }
 
 router.post(

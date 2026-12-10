@@ -5,8 +5,20 @@ function isJwtError(error) {
   return error.name === "JsonWebTokenError" || error.name === "TokenExpiredError";
 }
 
+function extractToken(req) {
+  const cookieToken = req.cookies?.pulsework_session;
+  if (cookieToken) return cookieToken;
+
+  const authHeader = req.headers.authorization;
+  if (typeof authHeader === "string" && authHeader.startsWith("Bearer ")) {
+    return authHeader.slice(7).trim() || null;
+  }
+
+  return null;
+}
+
 async function authenticateOptional(req, _res, next) {
-  const token = req.cookies?.pulsework_session;
+  const token = extractToken(req);
   if (!token) return next();
 
   try {
@@ -21,7 +33,7 @@ async function authenticateOptional(req, _res, next) {
 }
 
 async function authenticate(req, res, next) {
-  const token = req.cookies?.pulsework_session;
+  const token = extractToken(req);
   if (!token) return res.status(401).json({ error: "Authentication required" });
 
   try {

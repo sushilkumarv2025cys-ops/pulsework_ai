@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { io, type Socket } from 'socket.io-client';
-import type { ActivityEntry, NotificationItem, Task, TaskComment } from '@/lib/api';
+import { getAuthToken, type ActivityEntry, type NotificationItem, type Task, type TaskComment } from '@/lib/api';
 import { useAuth } from '@/lib/AuthContext';
 
 interface TaskEvent {
@@ -86,9 +86,14 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!userId) return;
+    const token = getAuthToken();
     const connection = io(
       resolveSocketUrl(),
-      { withCredentials: true, autoConnect: false }
+      {
+        withCredentials: true,
+        autoConnect: false,
+        auth: token ? { token } : undefined,
+      }
     ) as RealtimeSocket;
     const onConnect = () => setConnected(true);
     const onDisconnect = () => setConnected(false);

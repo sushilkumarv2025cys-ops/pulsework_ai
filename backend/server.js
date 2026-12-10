@@ -7,6 +7,7 @@ const cookieParser = require("cookie-parser");
 const rateLimit = require("express-rate-limit");
 const mongoose = require("mongoose");
 const logger = require("./utils/logger");
+const getAllowedOrigins = require("./utils/corsOrigins");
 const { securityHeaders, sanitizeMongoInput } = require("./middleware/security");
 const authenticate = require("./middleware/authenticate");
 const authRoutes = require("./routes/authRoutes");
@@ -31,11 +32,6 @@ const io = configureSocketServer(server);
 app.set("io", io);
 app.disable("x-powered-by");
 
-const allowedOrigins = (process.env.CLIENT_ORIGIN || "http://localhost:5173")
-  .split(",")
-  .map((origin) => origin.trim().replace(/\/+$/, ""))
-  .filter(Boolean);
-
 if (!process.env.JWT_SECRET || Buffer.byteLength(process.env.JWT_SECRET, "utf8") < 32) {
   logger.error("JWT_SECRET must be configured with at least 32 characters");
   process.exit(1);
@@ -52,13 +48,14 @@ const apiLimiter = rateLimit({
 app.use(securityHeaders);
 app.use(
   cors({
-    origin: allowedOrigins.length === 1 ? allowedOrigins[0] : allowedOrigins,
+    origin: getAllowedOrigins(),
     credentials: true,
   })
 );
 app.use(express.json({ limit: "100kb" }));
 app.use(cookieParser());
 app.use(sanitizeMongoInput);
+app.get("/", (_req, res) => res.json({ ok: true, service: "pulsework-backend" }));
 app.get("/health", (_req, res) => res.json({ ok: true }));
 app.use("/api", apiLimiter);
 app.use("/api/auth", authRoutes);

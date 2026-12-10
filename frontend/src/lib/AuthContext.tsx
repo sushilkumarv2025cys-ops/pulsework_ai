@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import axios from 'axios';
-import { api } from '@/lib/api';
+import { api, clearAuthToken, setAuthToken } from '@/lib/api';
 
 export type UserRole = 'user' | 'admin';
 
@@ -24,6 +24,7 @@ interface AuthState {
 
 interface AuthResponse {
   user: AuthUser;
+  token?: string;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -41,6 +42,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(data.user);
     } catch (cause: unknown) {
       if (axios.isAxiosError(cause) && cause.response?.status === 401) {
+        clearAuthToken();
         setSession(null);
         return;
       }
@@ -73,6 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function signIn(email: string, password: string): Promise<string | null> {
     try {
       const { data } = await api.post<AuthResponse>('/auth/login', { email, password });
+      if (data.token) setAuthToken(data.token);
       setSession(data.user);
       setError(null);
       return null;
@@ -87,6 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function signUp(email: string, password: string, name = ''): Promise<string | null> {
     try {
       const { data } = await api.post<AuthResponse>('/auth/register', { email, password, name });
+      if (data.token) setAuthToken(data.token);
       setSession(data.user);
       setError(null);
       return null;
@@ -101,6 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function signOut() {
     try {
       await api.post('/auth/logout');
+      clearAuthToken();
       setSession(null);
       setError(null);
     } catch (cause) {
