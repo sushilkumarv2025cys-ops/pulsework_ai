@@ -66,6 +66,18 @@ interface RealtimeState {
 
 const RealtimeContext = createContext<RealtimeState>({ socket: null, connected: false });
 
+function resolveSocketUrl(): string {
+  const explicit = import.meta.env.VITE_SOCKET_URL?.trim();
+  if (explicit) return explicit;
+
+  const apiUrl = import.meta.env.VITE_API_URL?.trim();
+  if (apiUrl && /^https?:\/\//i.test(apiUrl)) {
+    return apiUrl.replace(/\/api\/?$/i, '');
+  }
+
+  return window.location.origin;
+}
+
 export function RealtimeProvider({ children }: { children: ReactNode }) {
   const { session } = useAuth();
   const [socket, setSocket] = useState<RealtimeSocket | null>(null);
@@ -75,7 +87,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!userId) return;
     const connection = io(
-      import.meta.env.VITE_SOCKET_URL || window.location.origin,
+      resolveSocketUrl(),
       { withCredentials: true, autoConnect: false }
     ) as RealtimeSocket;
     const onConnect = () => setConnected(true);

@@ -25,10 +25,16 @@ const configureSocketServer = require("./realtime/socketServer");
 const { startDeadlineNotifications } = require("./realtime/deadlineNotifications");
 
 const app = express();
+app.set("trust proxy", 1);
 const server = http.createServer(app);
 const io = configureSocketServer(server);
 app.set("io", io);
 app.disable("x-powered-by");
+
+const allowedOrigins = (process.env.CLIENT_ORIGIN || "http://localhost:5173")
+  .split(",")
+  .map((origin) => origin.trim().replace(/\/+$/, ""))
+  .filter(Boolean);
 
 if (!process.env.JWT_SECRET || Buffer.byteLength(process.env.JWT_SECRET, "utf8") < 32) {
   logger.error("JWT_SECRET must be configured with at least 32 characters");
@@ -46,13 +52,14 @@ const apiLimiter = rateLimit({
 app.use(securityHeaders);
 app.use(
   cors({
-    origin: process.env.CLIENT_ORIGIN || "http://localhost:5173",
+    origin: allowedOrigins.length === 1 ? allowedOrigins[0] : allowedOrigins,
     credentials: true,
   })
 );
 app.use(express.json({ limit: "100kb" }));
 app.use(cookieParser());
 app.use(sanitizeMongoInput);
+app.get("/health", (_req, res) => res.json({ ok: true }));
 app.use("/api", apiLimiter);
 app.use("/api/auth", authRoutes);
 app.use("/api", authenticate);
@@ -94,7 +101,7 @@ try {
 }
 
 mongoose
-  .connect(mongoUri)
+  .connect(mongoUri, { family: 4, serverSelectionTimeoutMS: 10000 })
   .then(() => {
     logger.info("MongoDB connected", { database: mongoose.connection.name });
     startDeadlineNotifications(io);
@@ -106,3 +113,5 @@ mongoose
     logger.error("MongoDB connection error", { error: err.message, stack: err.stack });
     process.exit(1);
   });
+
+
